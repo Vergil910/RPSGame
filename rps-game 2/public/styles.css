@@ -1,0 +1,505 @@
+/* ============================================================================
+   RPS ARENA — styles.css
+   Layout helpers, screen system, and the prestige hand-cosmetic tiers.
+
+   HAND RENDERING STRATEGY
+   -----------------------
+   A "hand" is a <div> whose shape is an SVG silhouette applied as a CSS mask
+   (the mask data-URI is injected from client.js based on data-shape =
+   rock | paper | scissors). Because the silhouette is a mask, ANY background
+   we paint on the div is clipped to the hand shape. Each cosmetic tier then
+   layers comma-separated backgrounds (textures, veins, LEDs, nebula, gold
+   cracks) inside that silhouette, plus sibling effect layers (aura, orbiting
+   runes, particle trail) that intentionally bleed outside the silhouette.
+   ========================================================================== */
+
+:root {
+  --hand-size: 150px;
+
+  /* ---- Semantic color tokens (single source of truth) ---- */
+  --c-bg: #0b0b14;
+  --c-panel: #14141f;
+  --c-border: rgba(255, 255, 255, 0.08);
+
+  --c-you: #38bdf8;        /* player identity — electric blue */
+  --c-you-2: #2563eb;
+  --c-opp: #fb5e6b;        /* opponent identity — neon red */
+  --c-opp-2: #dc2626;
+  --c-accent: #22c55e;     /* CTA + win — green */
+  --c-accent-2: #16a34a;
+  --c-danger: #ef4444;
+
+  /* ---- Motion tokens (unified rhythm) ---- */
+  --dur: 200ms;
+  --dur-exit: 130ms;       /* exits ~65% of enter, per MD motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Global interaction defaults */
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+
+/* Visible keyboard focus everywhere (never remove focus rings) */
+:focus-visible {
+  outline: 3px solid var(--c-you);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Icon sizing token */
+.icon { width: 22px; height: 22px; flex: none; }
+
+/* Screen-reader-only utility */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Text inputs */
+.field {
+  outline: none;
+  border: 1px solid var(--c-border);
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.field:hover { border-color: rgba(255, 255, 255, 0.18); }
+.field:focus {
+  border-color: var(--c-you);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+}
+
+/* ---------- Ambient backdrop ---------- */
+.bg-aurora {
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  background:
+    radial-gradient(40% 35% at 18% 22%, rgba(56, 189, 248, 0.22), transparent 70%),
+    radial-gradient(45% 40% at 82% 28%, rgba(251, 94, 107, 0.20), transparent 70%),
+    radial-gradient(50% 50% at 50% 92%, rgba(34, 197, 94, 0.12), transparent 70%);
+  filter: blur(40px);
+  animation: auroraDrift 18s ease-in-out infinite alternate;
+}
+@keyframes auroraDrift {
+  from { transform: translate(-3%, -2%) scale(1); }
+  to   { transform: translate(3%, 2%) scale(1.1); }
+}
+
+/* ---------- Screen system ---------- */
+.screen { display: none; animation: fadeIn 0.35s ease; }
+.screen--active { display: block; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Buttons ---------- */
+.btn-primary,
+.btn-accent {
+  color: white;
+  font-weight: 700;
+  padding: 0.85rem 1.25rem;
+  border-radius: 0.9rem;
+  transition: transform 0.12s var(--ease-out), box-shadow var(--dur) var(--ease-out), filter var(--dur) var(--ease-out);
+}
+/* Primary = player blue */
+.btn-primary {
+  background: linear-gradient(135deg, var(--c-you), var(--c-you-2));
+  box-shadow: 0 8px 24px -8px rgba(56, 189, 248, 0.7);
+}
+/* Accent = green CTA (Play / Quick Match / Rematch) */
+.btn-accent {
+  background: linear-gradient(135deg, #34d399, var(--c-accent-2));
+  box-shadow: 0 8px 24px -8px rgba(34, 197, 94, 0.7);
+}
+.btn-primary:hover, .btn-accent:hover { transform: translateY(-2px); filter: brightness(1.1); }
+.btn-primary:active, .btn-accent:active { transform: scale(0.97); }
+.btn-primary:disabled, .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: grayscale(0.3); }
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-weight: 600;
+  padding: 0.85rem 1.25rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--c-border);
+  transition: background var(--dur) var(--ease-out), transform 0.12s var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255,255,255,0.2); transform: translateY(-1px); }
+.btn-ghost:active { transform: scale(0.97); }
+.btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* Forfeit / destructive — separated from positive actions (HIG/MD) */
+.btn-danger-ghost {
+  background: transparent;
+  color: #fca5a5;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+}
+.btn-danger-ghost:hover { background: rgba(239, 68, 68, 0.15); color: #fecaca; }
+.btn-danger-ghost:active { transform: scale(0.97); }
+
+/* ---------- Stats / progress ---------- */
+.stat { background: rgba(0, 0, 0, 0.3); border-radius: 0.75rem; padding: 0.5rem; }
+.stat-num { font-weight: 800; font-size: 1.1rem; }
+.stat-label { font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.progress { height: 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.progress-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--c-you), var(--c-accent));
+  border-radius: 999px;
+  transition: width 0.6s var(--ease-out);
+}
+
+.tier-badge {
+  font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+/* ---------- Leaderboard ---------- */
+.lb-row {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.55rem 0.75rem; border-radius: 0.75rem;
+  background: rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+.lb-row:hover { transform: translateX(3px); }
+.lb-rank { width: 1.75rem; text-align: center; font-weight: 800; color: #94a3b8; }
+.lb-name { flex: 1; font-weight: 700; }
+.lb-wins { font-weight: 800; color: #c4b5fd; }
+.lb-tierdot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+/* Top-3 prestige treatment — the names players chase */
+.lb-row--top1 { background: linear-gradient(90deg, rgba(255,200,60,0.22), rgba(0,0,0,0.2)); box-shadow: inset 0 0 0 1px rgba(255,200,60,0.4); }
+.lb-row--top1 .lb-name { background: linear-gradient(90deg, #ffe69a, #ffb24d); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.05rem; }
+.lb-row--top1 .lb-rank { color: #ffcf5c; }
+.lb-row--top2 { background: linear-gradient(90deg, rgba(220,230,255,0.16), rgba(0,0,0,0.2)); }
+.lb-row--top2 .lb-name { color: #dfe7ff; }
+.lb-row--top3 { background: linear-gradient(90deg, rgba(255,150,90,0.14), rgba(0,0,0,0.2)); }
+.lb-row--top3 .lb-name { color: #ffc59a; }
+
+/* ---------- Scoreboard dots (duotone: you = blue, opp = red) ---------- */
+.score-dots { display: flex; gap: 5px; margin-top: 4px; }
+.score-dots i { width: 13px; height: 13px; border-radius: 50%; background: rgba(255,255,255,0.14); display: inline-block; transition: transform var(--dur) var(--ease-out), background var(--dur), box-shadow var(--dur); }
+.score-dots.side-you i.on { background: linear-gradient(135deg, var(--c-you), var(--c-you-2)); box-shadow: 0 0 12px rgba(56,189,248,0.85); transform: scale(1.1); }
+.score-dots.side-opp i.on { background: linear-gradient(135deg, var(--c-opp), var(--c-opp-2)); box-shadow: 0 0 12px rgba(251,94,107,0.85); transform: scale(1.1); }
+
+/* VS clash badge */
+.vs-clash {
+  background: linear-gradient(90deg, var(--c-you) 0%, #ffffff 50%, var(--c-opp) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 8px rgba(56,189,248,0.4)) drop-shadow(0 0 8px rgba(251,94,107,0.4));
+}
+
+/* Per-side ground glow beneath the hands to reinforce the rivalry */
+.hand-stage--you::after, .hand-stage--opp::after {
+  content: ''; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+  width: 75%; height: 22px; border-radius: 50%; filter: blur(10px); z-index: 0; opacity: 0.7;
+}
+.hand-stage--you::after { background: radial-gradient(closest-side, rgba(56,189,248,0.7), transparent); }
+.hand-stage--opp::after { background: radial-gradient(closest-side, rgba(251,94,107,0.7), transparent); }
+
+/* ---------- Move buttons ---------- */
+.move-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 1rem 0.5rem; border-radius: 1rem; font-weight: 700;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.2s ease;
+}
+.move-btn .move-emoji { font-size: 2rem; }
+.move-btn:hover:not(:disabled) { transform: translateY(-3px); background: rgba(56, 189, 248, 0.18); border-color: rgba(56,189,248,0.5); box-shadow: 0 10px 22px -10px rgba(56,189,248,0.85); }
+.move-btn:active:not(:disabled) { transform: scale(0.96); }
+.move-btn.selected { background: linear-gradient(135deg, var(--c-you), var(--c-you-2)); box-shadow: 0 0 0 2px #fff inset; }
+.move-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- Timer ---------- */
+.timer-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; max-width: 28rem; margin-inline: auto; }
+.timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #4ade80, #facc15, #ef4444); transform-origin: left; }
+.timer-fill.run { animation: timerDrain linear forwards; }
+@keyframes timerDrain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ---------- Reveal label ---------- */
+.reveal-label { margin-top: 0.75rem; font-weight: 800; font-size: 1.1rem; min-height: 1.6rem; opacity: 0; transition: opacity 0.3s ease; }
+.reveal-label.show { opacity: 1; }
+.reveal-label.win { color: #4ade80; }
+.reveal-label.loss { color: #fb7185; }
+.reveal-label.tie { color: #cbd5e1; }
+
+/* ---------- Spinner / toast ---------- */
+.spinner { width: 48px; height: 48px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.15); border-top-color: var(--c-you); border-right-color: var(--c-opp); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(40px);
+  background: #1e1e2e; color: #fff; padding: 0.8rem 1.2rem; border-radius: 0.8rem;
+  border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  opacity: 0; pointer-events: none; transition: all 0.3s ease; z-index: 50; font-weight: 600;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ============================================================================
+   HAND STAGE + BASE HAND
+   ========================================================================== */
+.hand-stage {
+  position: relative;
+  width: var(--hand-size);
+  height: var(--hand-size);
+  display: flex; align-items: center; justify-content: center;
+}
+.hand-stage--locker { --hand-size: 130px; }
+.hand-stage--you, .hand-stage--opp { --hand-size: 150px; }
+
+.hand {
+  position: relative;
+  width: var(--hand-size);
+  height: var(--hand-size);
+  /* mask is injected per-shape from client.js */
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+  transition: -webkit-mask-image 0.05s linear;
+  z-index: 2;
+}
+.hand--mini { width: 40px; height: 40px; }
+.chip-hand { width: 40px; height: 40px; }
+/* opponent hand mirrors so the two hands face each other */
+.hand--left { transform: scaleX(-1); }
+
+/* The classic "Rock, Paper, Scissors, SHOOT!" — 3 fist pumps then reveal.
+   Applied to the .hand-stage so aura/orbits bob along with the hand. */
+.shaking { animation: fistPump 1.5s cubic-bezier(0.5, 0, 0.5, 1); }
+@keyframes fistPump {
+  0%   { transform: translateY(-26px); }
+  12%  { transform: translateY(0); }      /* beat 1 */
+  24%  { transform: translateY(-26px); }
+  37%  { transform: translateY(0); }       /* beat 2 */
+  49%  { transform: translateY(-26px); }
+  62%  { transform: translateY(0); }       /* beat 3 */
+  75%  { transform: translateY(-26px); }   /* wind up for SHOOT */
+  100% { transform: translateY(0); }       /* beat 4 — reveal */
+}
+/* A quick pop when the real shape is revealed. */
+.revealed { animation: revealPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes revealPop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+/* Mirrored variant so the opponent hand keeps facing us during the pop. */
+.hand--left.revealed { animation: revealPopLeft 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes revealPopLeft {
+  0% { transform: scale(0.8) scaleX(-1); }
+  60% { transform: scale(1.12) scaleX(-1); }
+  100% { transform: scale(1) scaleX(-1); }
+}
+
+/* Shared sibling effect layers — hidden by default, enabled per tier. */
+.aura {
+  position: absolute; inset: -18%; border-radius: 50%; z-index: 1;
+  opacity: 0; transition: opacity 0.4s ease; filter: blur(18px);
+}
+.orbits { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; }
+.orbits i {
+  position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; margin: -6px;
+  border-radius: 3px; background: #ffe9a8;
+}
+.trail { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
+
+/* ============================================================================
+   TIER 0 — DEFAULT: clean human hand
+   ========================================================================== */
+.tier-default {
+  background: linear-gradient(155deg, #f6caa6 0%, #e7a980 55%, #d68f64 100%);
+  box-shadow: inset -8px -10px 18px rgba(120, 60, 30, 0.35),
+              inset 6px 6px 12px rgba(255, 230, 210, 0.4);
+}
+
+/* ============================================================================
+   TIER 1 — 50 WINS: Chiseled Stone / Copper accents + glowing veins
+   ========================================================================== */
+.tier-stone {
+  background:
+    /* moving copper vein highlight */
+    linear-gradient(115deg, rgba(255,150,60,0) 42%, rgba(255,176,84,0.85) 50%, rgba(255,150,60,0) 58%),
+    /* chiseled stone facets */
+    repeating-linear-gradient(48deg, #5b554f 0 7px, #4d4843 7px 14px),
+    linear-gradient(160deg, #6f6862 0%, #3c3733 100%);
+  background-size: 300% 300%, auto, auto;
+  background-blend-mode: screen, normal, normal;
+  box-shadow: inset -6px -8px 16px rgba(0,0,0,0.5), inset 5px 5px 12px rgba(255,200,150,0.18);
+  animation: stoneVein 3.5s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 150, 60, 0.35));
+}
+@keyframes stoneVein {
+  0%, 100% { background-position: 0% 50%, 0 0, 0 0; }
+  50% { background-position: 100% 50%, 0 0, 0 0; }
+}
+.tier-stone ~ .aura { background: radial-gradient(circle, rgba(255,150,60,0.5), transparent 65%); opacity: 0.6; }
+
+/* ============================================================================
+   TIER 2 — 100 WINS: Cybernetic / Neon Mech (carbon fiber + LED lines)
+   ========================================================================== */
+.tier-cyber {
+  background:
+    /* travelling neon LED beam */
+    linear-gradient(100deg, rgba(0,255,210,0) 45%, rgba(0,255,210,0.9) 50%, rgba(0,255,210,0) 55%),
+    /* horizontal LED circuit lines */
+    repeating-linear-gradient(0deg, rgba(0,255,210,0.18) 0 1px, transparent 1px 11px),
+    /* carbon-fiber weave */
+    repeating-linear-gradient(45deg, #181b22 0 5px, #23262f 5px 10px),
+    repeating-linear-gradient(-45deg, #181b22 0 5px, #23262f 5px 10px),
+    #14161c;
+  background-size: 300% 100%, auto, auto, auto, auto;
+  background-blend-mode: screen, screen, normal, normal, normal;
+  box-shadow: inset -6px -8px 16px rgba(0,0,0,0.7), inset 0 0 10px rgba(0,255,210,0.3);
+  animation: cyberScan 2.4s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(0, 255, 210, 0.6));
+}
+@keyframes cyberScan {
+  from { background-position: -100% 0, 0 0, 0 0, 0 0, 0 0; }
+  to   { background-position: 200% 0, 0 0, 0 0, 0 0, 0 0; }
+}
+.tier-cyber ~ .aura { background: radial-gradient(circle, rgba(0,255,210,0.55), transparent 65%); opacity: 0.7; }
+
+/* ============================================================================
+   TIER 3 — 300 WINS: Ethereal Obsidian / Liquid Gold (moving gold cracks)
+   ========================================================================== */
+.tier-obsidian {
+  background:
+    /* flowing molten-gold cracks */
+    linear-gradient(125deg, transparent 38%, rgba(255,200,80,0.95) 47%, rgba(255,235,150,1) 50%, rgba(255,200,80,0.95) 53%, transparent 62%),
+    conic-gradient(from 0deg at 60% 40%, rgba(255,190,70,0.5), transparent 25%, rgba(255,190,70,0.4) 55%, transparent 80%),
+    /* glass-like obsidian body */
+    radial-gradient(120% 120% at 30% 20%, #2a2a38 0%, #0c0c12 60%, #050507 100%);
+  background-size: 320% 320%, 200% 200%, auto;
+  background-blend-mode: screen, screen, normal;
+  box-shadow: inset -8px -10px 22px rgba(0,0,0,0.85), inset 6px 6px 16px rgba(255,210,120,0.25);
+  animation: goldFlow 4.5s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 195, 80, 0.55));
+}
+@keyframes goldFlow {
+  0%   { background-position: 0% 0%, 0% 0%, 0 0; }
+  50%  { background-position: 100% 100%, 100% 50%, 0 0; }
+  100% { background-position: 0% 0%, 0% 0%, 0 0; }
+}
+.tier-obsidian ~ .aura { background: radial-gradient(circle, rgba(255,195,80,0.5), rgba(120,40,160,0.3) 50%, transparent 70%); opacity: 0.75; }
+
+/* ============================================================================
+   TIER 4 — 500 WINS: Galactic / Celestial Void (nebula + starfield + aura)
+   ========================================================================== */
+.tier-galactic {
+  background:
+    /* twinkling stars */
+    radial-gradient(1.5px 1.5px at 20% 30%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 70% 60%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 45% 80%, #cfe8ff 99%, transparent),
+    radial-gradient(1px 1px at 85% 25%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 30% 70%, #ffe0f5 99%, transparent),
+    /* drifting nebula clouds */
+    conic-gradient(from 200deg at 40% 40%, #3a1d6e, #6a2db0, #1b3a8f, #b13a8f, #3a1d6e),
+    radial-gradient(130% 130% at 50% 50%, #150c2e 0%, #05030f 70%);
+  background-size: 200% 200%, 220% 220%, 180% 180%, 240% 240%, 200% 200%, 260% 260%, auto;
+  background-blend-mode: screen, screen, screen, screen, screen, screen, normal;
+  box-shadow: inset 0 0 24px rgba(120, 80, 255, 0.55);
+  animation: nebulaDrift 9s ease-in-out infinite;
+  filter: drop-shadow(0 0 14px rgba(150, 90, 255, 0.7));
+}
+@keyframes nebulaDrift {
+  0%   { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0% 50%, 0 0; }
+  50%  { background-position: -40px 20px, 30px -20px, 20px 30px, -30px 10px, 15px -25px, 100% 50%, 0 0; }
+  100% { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0% 50%, 0 0; }
+}
+.tier-galactic ~ .aura {
+  background: radial-gradient(circle, rgba(150,90,255,0.7), rgba(60,30,140,0.4) 45%, transparent 70%);
+  opacity: 0.9; animation: auraPulse 3s ease-in-out infinite;
+}
+@keyframes auraPulse { 0%,100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.12); opacity: 1; } }
+
+/* ============================================================================
+   TIER 5 — 1000 WINS: God-King Chrono-Hand
+   Shifting divine armor + radiant glow + orbiting runic fragments + trail
+   ========================================================================== */
+.tier-godking {
+  background:
+    /* sweeping radiant highlight */
+    linear-gradient(100deg, rgba(255,255,255,0) 40%, rgba(255,255,255,0.9) 50%, rgba(255,255,255,0) 60%),
+    /* shifting divine metallic plating */
+    linear-gradient(135deg, #fff6cf 0%, #ffd24d 22%, #b9842c 40%, #fff1b0 55%, #ffcb45 72%, #9c6a1f 100%),
+    repeating-linear-gradient(60deg, rgba(255,255,255,0.12) 0 4px, transparent 4px 9px);
+  background-size: 300% 100%, 300% 300%, auto;
+  background-blend-mode: overlay, normal, overlay;
+  box-shadow: inset -8px -10px 22px rgba(120, 70, 0, 0.6),
+              inset 6px 8px 18px rgba(255, 255, 230, 0.7);
+  animation: godArmor 3s linear infinite, godHue 6s ease-in-out infinite;
+  filter: drop-shadow(0 0 18px rgba(255, 215, 90, 0.9)) drop-shadow(0 0 36px rgba(255, 180, 60, 0.6));
+}
+@keyframes godArmor {
+  0%   { background-position: -120% 0, 0% 50%, 0 0; }
+  100% { background-position: 220% 0, 100% 50%, 0 0; }
+}
+@keyframes godHue { 0%,100% { filter: drop-shadow(0 0 18px rgba(255,215,90,0.9)) drop-shadow(0 0 36px rgba(255,180,60,0.6)) hue-rotate(0deg); } 50% { filter: drop-shadow(0 0 22px rgba(255,235,150,1)) drop-shadow(0 0 44px rgba(255,200,80,0.75)) hue-rotate(-12deg); } }
+
+.tier-godking ~ .aura {
+  background: radial-gradient(circle, rgba(255,220,120,0.85), rgba(255,150,40,0.45) 45%, transparent 72%);
+  opacity: 1; animation: auraPulse 2.4s ease-in-out infinite;
+}
+/* Orbiting runic fragments around the wrist (the 3 <i> elements). */
+.tier-godking ~ .orbits { opacity: 1; animation: orbitSpin 7s linear infinite; }
+.tier-godking ~ .orbits i {
+  box-shadow: 0 0 10px rgba(255,220,120,0.95);
+  background: linear-gradient(135deg, #fff6cf, #ffcb45);
+}
+.tier-godking ~ .orbits i:nth-child(1) { transform: rotate(0deg) translateX(86px) rotate(0deg); }
+.tier-godking ~ .orbits i:nth-child(2) { transform: rotate(120deg) translateX(86px) rotate(-120deg); width: 8px; height: 8px; }
+.tier-godking ~ .orbits i:nth-child(3) { transform: rotate(240deg) translateX(72px) rotate(-240deg); width: 14px; height: 14px; }
+@keyframes orbitSpin { to { transform: rotate(360deg); } }
+/* counter-rotate the stage's orbit container for the spin illusion */
+.tier-godking ~ .orbits { transform-origin: center; }
+
+/* Prestige particle trail shimmer behind the hand. */
+.tier-godking ~ .trail {
+  opacity: 1;
+  background:
+    radial-gradient(3px 3px at 50% 10%, rgba(255,230,150,0.9), transparent),
+    radial-gradient(2px 2px at 30% 40%, rgba(255,210,120,0.8), transparent),
+    radial-gradient(2px 2px at 70% 70%, rgba(255,240,180,0.85), transparent),
+    radial-gradient(2px 2px at 55% 90%, rgba(255,200,90,0.8), transparent);
+  background-size: 100% 100%;
+  animation: trailRise 2.2s linear infinite;
+  filter: blur(0.4px);
+}
+@keyframes trailRise {
+  from { background-position: 0 100%, 0 100%, 0 100%, 0 100%; opacity: 0.2; }
+  50% { opacity: 1; }
+  to   { background-position: 0 -10%, 0 -20%, 0 -15%, 0 -25%; opacity: 0; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+  .hand-stage--you, .hand-stage--opp { --hand-size: 110px; }
+  .move-btn .move-emoji { font-size: 1.6rem; }
+}
+
+/* ============================================================================
+   REDUCED MOTION (a11y) — respect the OS setting.
+   We keep the fist-pump reveal (it's functional — it tells you the round is
+   resolving) but neutralise all the ambient/decorative looping animations so
+   the page is calm and doesn't cause discomfort.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  /* Silence the looping, decorative ambience. */
+  .bg-aurora,
+  .tier-stone, .tier-cyber, .tier-obsidian, .tier-galactic, .tier-godking,
+  .tier-galactic ~ .aura, .tier-godking ~ .aura,
+  .tier-godking ~ .orbits, .tier-godking ~ .trail {
+    animation: none !important;
+  }
+  /* Reveal pumps collapse to a quick, non-bouncing settle. */
+  .shaking { animation: none !important; }
+  .revealed, .hand--left.revealed { animation-duration: 0.15s !important; }
+  /* Keep the spinner spinning (it communicates ongoing work) but calmer. */
+  .spinner { animation-duration: 1.4s; }
+  /* General micro-interactions stay, just snappier and never long. */
+  .move-btn, .btn-primary, .btn-accent, .btn-ghost, .progress-fill, .reveal-label {
+    transition-duration: 0.1s !important;
+  }
+}

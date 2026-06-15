@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RPS Arena — Ranked Rock Paper Scissors</title>
+
+  <!-- Tailwind Play CDN for fast, modern layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Russo One"', 'system-ui', 'sans-serif'],
+            body: ['"Chakra Petch"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            arena: {
+              bg: '#0b0b14',
+              panel: '#14141f',
+              accent: '#22c55e', // CTA / win green
+              you: '#38bdf8',    // player = electric blue
+              opp: '#fb5e6b',    // opponent = neon red
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Russo+One&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Custom cosmetics, hands, and animations -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body class="min-h-screen bg-arena-bg text-slate-100 font-body antialiased overflow-x-hidden">
+  <!-- Ambient animated backdrop -->
+  <div class="bg-aurora" aria-hidden="true"></div>
+
+  <!-- ======================================================================
+       APP ROOT — screens are toggled by adding/removing the .screen--active class
+  ======================================================================= -->
+  <main class="relative z-10 mx-auto w-full max-w-5xl px-4 py-6">
+
+    <!-- Top bar -->
+    <header class="flex items-center justify-between mb-6">
+      <h1 class="font-display text-2xl sm:text-3xl font-black tracking-widest">
+        <span class="text-arena-accent">RPS</span> ARENA
+      </h1>
+      <div id="profileChip" class="hidden items-center gap-3 rounded-full bg-arena-panel/70 px-4 py-2 ring-1 ring-white/10">
+        <div class="text-right leading-tight">
+          <div id="chipName" class="font-bold text-sm">—</div>
+          <div id="chipTier" class="text-[11px] text-slate-400">—</div>
+        </div>
+        <div class="chip-hand"><div id="chipHand" class="hand hand--mini" data-shape="rock"></div></div>
+      </div>
+    </header>
+
+    <!-- ============================== LOGIN ============================== -->
+    <section id="screen-login" class="screen screen--active">
+      <div class="mx-auto max-w-md rounded-3xl bg-arena-panel/80 p-8 ring-1 ring-white/10 backdrop-blur-xl shadow-2xl">
+        <h2 class="font-display text-xl font-bold mb-1">Enter the Arena</h2>
+        <p class="text-slate-400 text-sm mb-6">Pick a username. Your wins, rank and cosmetics are tied to it.</p>
+        <form id="loginForm" class="space-y-4">
+          <label for="usernameInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Username</label>
+          <input
+            id="usernameInput" name="username" maxlength="16" autocomplete="username" required
+            placeholder="e.g. NeonRei"
+            class="field w-full rounded-xl bg-black/40 px-4 py-3 text-lg"
+          />
+          <button type="submit" class="btn-accent w-full">Enter Arena</button>
+        </form>
+        <p class="text-[11px] text-slate-500 mt-4 text-center">
+          Tip: returning users keep their progress — try <b>ChronoKing</b> to preview the 1000-win hand.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================== MENU ============================== -->
+    <section id="screen-menu" class="screen">
+      <div class="grid gap-6 md:grid-cols-[1.1fr_0.9fr]">
+
+        <!-- Play options -->
+        <div class="space-y-4">
+          <div class="rounded-3xl bg-arena-panel/80 p-6 ring-1 ring-white/10 backdrop-blur-xl">
+            <h2 class="font-display text-lg font-bold mb-4">Play</h2>
+            <div class="grid gap-3">
+              <button id="btnQuick" class="btn-accent text-left flex items-center gap-3">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
+                <span><span class="block font-bold">Quick Match</span>
+                <span class="block text-xs opacity-80">Random online opponent</span></span>
+              </button>
+
+              <button id="btnCreate" class="btn-ghost text-left flex items-center gap-3">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span><span class="block font-bold">Play with Friend</span>
+                <span class="block text-xs opacity-80">Create a room & share the code</span></span>
+              </button>
+
+              <div class="flex gap-2">
+                <label for="joinCodeInput" class="sr-only">Friend's room code</label>
+                <input id="joinCodeInput" maxlength="5" placeholder="ENTER CODE" autocomplete="off"
+                  class="field flex-1 uppercase tracking-[0.3em] text-center rounded-xl bg-black/40 px-4 py-3" />
+                <button id="btnJoin" class="btn-ghost px-5">Join</button>
+              </div>
+            </div>
+            <p id="menuError" class="text-arena-opp text-sm mt-3 h-5" role="alert" aria-live="assertive"></p>
+          </div>
+
+          <!-- Locker / cosmetic preview -->
+          <div class="rounded-3xl bg-arena-panel/80 p-6 ring-1 ring-white/10 backdrop-blur-xl">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-display text-lg font-bold">Your Hand</h2>
+              <span id="lockerTier" class="tier-badge">—</span>
+            </div>
+            <div class="flex items-center gap-6">
+              <div class="hand-stage hand-stage--locker">
+                <div id="lockerHand" class="hand" data-shape="rock"></div>
+                <div class="aura"></div>
+                <div class="orbits"><i></i><i></i><i></i></div>
+                <div class="trail"></div>
+              </div>
+              <div class="flex-1">
+                <div class="flex justify-between text-sm mb-1">
+                  <span class="text-slate-400">Wins</span>
+                  <span id="lockerWins" class="font-bold">0</span>
+                </div>
+                <div class="progress"><div id="lockerProgress" class="progress-fill"></div></div>
+                <p id="lockerNext" class="text-xs text-slate-400 mt-2">Next tier: —</p>
+                <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+                  <div class="stat"><div id="statWins" class="stat-num">0</div><div class="stat-label">Wins</div></div>
+                  <div class="stat"><div id="statLosses" class="stat-num">0</div><div class="stat-label">Losses</div></div>
+                  <div class="stat"><div id="statRank" class="stat-num">—</div><div class="stat-label">Rank</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="rounded-3xl bg-arena-panel/80 p-6 ring-1 ring-white/10 backdrop-blur-xl">
+          <h2 class="font-display text-lg font-bold mb-4 flex items-center gap-2">
+            <svg class="icon text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            Most Wins
+          </h2>
+          <ol id="leaderboard" class="space-y-2"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== MATCHMAKING =========================== -->
+    <section id="screen-waiting" class="screen">
+      <div class="mx-auto max-w-md rounded-3xl bg-arena-panel/80 p-10 ring-1 ring-white/10 backdrop-blur-xl text-center">
+        <div class="spinner mx-auto mb-6"></div>
+        <h2 id="waitingTitle" class="font-display text-xl font-bold mb-2">Finding opponent…</h2>
+        <p id="waitingSub" class="text-slate-400 text-sm mb-6">Hang tight.</p>
+
+        <!-- Room code share (private rooms only) -->
+        <div id="roomCodeBox" class="hidden mb-6">
+          <p class="text-xs text-slate-400 mb-2">Share this code with your friend:</p>
+          <div class="flex items-center justify-center gap-3">
+            <span id="roomCode" class="font-display text-3xl tracking-[0.4em] text-arena-accent"></span>
+            <button id="btnCopyCode" class="btn-ghost px-3 py-2 text-sm">Copy</button>
+          </div>
+        </div>
+
+        <button id="btnCancel" class="btn-ghost">Cancel</button>
+      </div>
+    </section>
+
+    <!-- ============================== GAME ============================== -->
+    <section id="screen-game" class="screen">
+      <!-- Scoreboard -->
+      <div class="flex items-center justify-between mb-4 rounded-2xl bg-arena-panel/70 px-5 py-3 ring-1 ring-white/10">
+        <div class="side-tag side-tag--you text-left">
+          <div id="youName" class="font-display tracking-wide text-arena-you">You</div>
+          <div class="score-dots side-you" id="youDots"></div>
+        </div>
+        <div class="text-center px-3">
+          <div id="roundLabel" class="text-[11px] font-semibold tracking-widest text-slate-400">ROUND 1</div>
+          <div class="font-display text-2xl sm:text-3xl font-black vs-clash">VS</div>
+        </div>
+        <div class="side-tag side-tag--opp text-right">
+          <div id="oppName" class="font-display tracking-wide text-arena-opp">Opponent</div>
+          <div class="score-dots side-opp justify-end" id="oppDots"></div>
+        </div>
+      </div>
+
+      <!-- Arena: two hands -->
+      <div class="grid grid-cols-2 gap-4 items-end rounded-3xl bg-black/30 p-6 ring-1 ring-white/10 min-h-[340px]">
+        <div class="text-center">
+          <div class="hand-stage hand-stage--you mx-auto">
+            <div id="youHand" class="hand hand--right" data-shape="rock"></div>
+            <div class="aura"></div>
+            <div class="orbits"><i></i><i></i><i></i></div>
+            <div class="trail"></div>
+          </div>
+          <div id="youReveal" class="reveal-label"></div>
+        </div>
+        <div class="text-center">
+          <div class="hand-stage hand-stage--opp mx-auto">
+            <div id="oppHand" class="hand hand--left" data-shape="rock"></div>
+            <div class="aura"></div>
+            <div class="orbits"><i></i><i></i><i></i></div>
+            <div class="trail"></div>
+          </div>
+          <div id="oppReveal" class="reveal-label"></div>
+        </div>
+      </div>
+
+      <!-- Round status + timer -->
+      <div class="mt-4 text-center">
+        <div id="roundStatus" class="font-display text-lg font-bold h-7" role="status" aria-live="polite">Choose your move</div>
+        <div class="timer-bar mt-2">
+          <div id="timerFill" class="timer-fill"></div>
+        </div>
+      </div>
+
+      <!-- Move buttons -->
+      <div id="moveButtons" class="mt-5 grid grid-cols-3 gap-3 max-w-md mx-auto">
+        <button class="move-btn" data-move="rock" aria-label="Choose Rock"><span class="move-emoji" aria-hidden="true">✊</span><span>Rock</span></button>
+        <button class="move-btn" data-move="paper" aria-label="Choose Paper"><span class="move-emoji" aria-hidden="true">✋</span><span>Paper</span></button>
+        <button class="move-btn" data-move="scissors" aria-label="Choose Scissors"><span class="move-emoji" aria-hidden="true">✌️</span><span>Scissors</span></button>
+      </div>
+
+      <button id="btnForfeit" class="btn-danger-ghost mx-auto mt-5 block text-sm">Forfeit</button>
+    </section>
+
+    <!-- ============================ GAME OVER ============================ -->
+    <section id="screen-over" class="screen">
+      <div class="mx-auto max-w-md rounded-3xl bg-arena-panel/80 p-8 ring-1 ring-white/10 backdrop-blur-xl text-center">
+        <h2 id="overTitle" class="font-display text-3xl font-black mb-1">Victory</h2>
+        <p id="overSub" class="text-slate-400 mb-6">—</p>
+
+        <!-- Tier-up celebration -->
+        <div id="tierUp" class="hidden mb-6 rounded-2xl bg-gradient-to-r from-amber-500/20 to-fuchsia-500/20 p-4 ring-1 ring-amber-400/40">
+          <p class="text-xs uppercase tracking-widest text-amber-300">New Cosmetic Unlocked</p>
+          <p id="tierUpName" class="font-display font-bold text-lg"></p>
+        </div>
+
+        <div class="hand-stage hand-stage--locker mx-auto mb-6">
+          <div id="overHand" class="hand" data-shape="rock"></div>
+          <div class="aura"></div>
+          <div class="orbits"><i></i><i></i><i></i></div>
+          <div class="trail"></div>
+        </div>
+
+        <div class="flex gap-3">
+          <button id="btnRematch" class="btn-accent flex-1">Rematch</button>
+          <button id="btnMenu" class="btn-ghost flex-1">Main Menu</button>
+        </div>
+        <p id="rematchHint" class="text-xs text-slate-400 mt-3 h-4"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
